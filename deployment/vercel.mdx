@@ -1,0 +1,86 @@
+---
+title: "Deploy to Vercel"
+description: "How to build and deploy the resume builder — a static Vite SPA — to Vercel."
+---
+
+The resume builder is a client-side React SPA with no backend. The production build is a folder of static files that Vercel serves directly. There is no server-side rendering, no API routes, and no database.
+
+## Build details
+
+| Setting | Value |
+|---|---|
+| Framework preset | Vite |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+| Install command | `npm install` |
+
+`npm run build` runs `tsc && vite build`: TypeScript is checked first, then Vite bundles the app into `dist/`.
+
+<Note>
+`npm run host` starts the dev server with `--host` to expose it on the local network (useful for testing on other devices over LAN). Do not use it for production.
+</Note>
+
+## vercel.json
+
+The repository includes a `vercel.json` that adds a single rewrite rule:
+
+```json vercel.json
+{
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
+```
+
+This rule forwards every request — including deep links like `/shopify` or `/cv` — to `index.html`, letting React Router handle client-side routing. Without it, navigating directly to a variant URL would return a 404.
+
+## Step-by-step deployment
+
+<Steps>
+  <Step title="Connect your GitHub repository">
+    Log in to [vercel.com](https://vercel.com) and click **Add New → Project**. Import the `elliottmejia/resume-builder` repository from GitHub.
+  </Step>
+
+  <Step title="Configure the build settings">
+    Vercel detects Vite automatically. Confirm that the framework preset is set to **Vite** and that the build command and output directory match the values in the table above. No changes should be needed.
+  </Step>
+
+  <Step title="Add environment variables">
+    Before deploying, add the required environment variable in **Settings → Environment Variables**:
+
+    | Variable | Required | Description |
+    |---|---|---|
+    | `VITE_MAIL_KEY` | Yes (for contact form) | Your [web3forms](https://web3forms.com) access key |
+
+    Set the variable for the **Production** environment. Without `VITE_MAIL_KEY`, the contact form modal will be present in the UI but form submissions will fail.
+
+    <Warning>
+    Vite only embeds env vars that start with `VITE_` into the client bundle. Variables without that prefix are invisible to the browser at runtime.
+    </Warning>
+  </Step>
+
+  <Step title="Deploy">
+    Click **Deploy**. Vercel runs `npm install` and then `npm run build`, uploads the `dist/` directory, and applies the rewrite rule from `vercel.json`.
+
+    Subsequent pushes to the default branch trigger automatic redeployments.
+  </Step>
+</Steps>
+
+## Production mode and `isProd()`
+
+The app uses `import.meta.env.MODE` to determine the current environment. In a Vercel production deployment, Vite sets `MODE` to `"production"`, which makes `isProd()` return `true`.
+
+```typescript src/lib/utils.ts
+export function isProd() {
+  return import.meta.env.MODE === "production";
+}
+```
+
+When `isProd()` is `true`, the following features are disabled:
+
+- **Print button** — hidden from the taskbar
+- **Edit mode** — the edit mode toggle is not available (it is stored in `localStorage` and only surfaced in development)
+
+These guards prevent visitors from accidentally triggering dev-only UI on the live site.
+
+<Tip>
+Run `npm run preview` locally to serve the production build and verify `isProd()` behavior before pushing to Vercel.
+</Tip>

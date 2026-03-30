@@ -1,0 +1,269 @@
+---
+title: "Styling and theming"
+description: "How the resume's visual design works: HSL CSS custom properties, Tailwind integration, clip-path geometry, iOS compatibility, Geist font loading, and custom box shadows."
+---
+
+The resume uses Tailwind CSS backed by HSL CSS custom properties for theming, CSS `clip-path` polygons for the geometric "cut corner" aesthetic, and a custom font loading gate to prevent unstyled flashes.
+
+## HSL CSS custom properties
+
+All theme colors are defined as HSL channel values (without the `hsl()` wrapper) in `src/index.css`. Tailwind then references them through its color tokens, e.g. `hsl(var(--primary))`.
+
+```css src/index.css
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+
+    --radius: 0.5rem;
+
+    /* resume-specific tokens */
+    --experience: 0, 0%, 90%;
+    --shadow: 0, 0%, 0%, 0.667;
+    --sidebar: 0, 0%, 100%;
+  }
+}
+```
+
+To change a color, update the three HSL channel values for the relevant token. For example, to switch the primary color to a deep teal:
+
+```css
+--primary: 178 60% 20%;
+--primary-foreground: 178 60% 95%;
+```
+
+<Note>
+  Values are written as bare channels (`H S% L%`), not as full `hsl(...)` strings. Tailwind wraps them in `hsl()` at the point of use via `hsl(var(--token))`.
+</Note>
+
+### App-level CSS variables
+
+`src/App.css` defines additional variables used for layout elements that sit outside the shadcn/ui component system:
+
+```css src/App.css
+:root {
+  --bg-root: hsl(0, 0%, 100%);
+  --bg-app-container: hsla(0, 0%, 0%, 0);
+  --sidebar-border-color: #3d3838;
+  --sidebar-bg-color: hsl(0, 0%, 100%);
+  --experience-bg-color: hsl(0, 0%, 81%);
+  --box-shadow-bg-color: hsla(0, 0%, 100%, 0.506);
+  --phi: 61%; /* 1 divided by phi */
+}
+```
+
+## Dark mode
+
+Dark mode uses Tailwind's `class` strategy. Adding the `dark` class to the `<html>` element switches the entire theme:
+
+```css src/index.css
+.dark {
+  --background: 222.2 84% 4.9%;
+  --foreground: 210 40% 98%;
+  --primary: 210 40% 98%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+  /* ... */
+}
+```
+
+This is configured in `tailwind.config.js`:
+
+```javascript tailwind.config.js
+module.exports = {
+  darkMode: ["class"],
+  // ...
+};
+```
+
+## Geometric clip-path aesthetic
+
+The "cut corner" look throughout the UI — on the app container, sidebar, taskbar, and experience section — is achieved with CSS `clip-path: polygon(...)`.
+
+```css src/App.css
+/* app container: top-left corner cut */
+#app-container {
+  clip-path: polygon(20px 0, 100% 0, 100% 0, 100% 100%, 0 100%, 0 20px);
+}
+
+/* sidebar: top-left corner cut */
+#sidebar {
+  --sb-clip: 20px;
+  clip-path: polygon(var(--sb-clip) 0, 100% 0, 100% 100%, 0 100%, 0 var(--sb-clip));
+}
+
+/* taskbar: all four corners cut symmetrically */
+#taskbar {
+  --tb-clip: 5px;
+  clip-path: polygon(
+    var(--tb-clip) 0,
+    calc(100% - var(--tb-clip)) 0,
+    100% var(--tb-clip),
+    100% calc(100% - var(--tb-clip)),
+    calc(100% - var(--tb-clip)) 100%,
+    var(--tb-clip) 100%,
+    0 calc(100% - var(--tb-clip)),
+    0 var(--tb-clip)
+  );
+}
+```
+
+The `--sb-clip` and `--tb-clip` CSS variables control the size of each cut. Increase them for a more pronounced chamfer; set them to `0` to remove the clip entirely.
+
+### Responsive adjustments
+
+On narrower screens (`max-width: 640px`), the sidebar gains a matching cut on its top-right corner as well:
+
+```css src/App.css
+@media screen and (max-width: 640px) {
+  #sidebar {
+    clip-path: polygon(
+      var(--sb-clip) 0,
+      calc(100% - 23px) 0,
+      100% 23px,
+      100% 100%,
+      0 100%,
+      0 var(--sb-clip)
+    );
+  }
+}
+```
+
+### Print output
+
+All `clip-path` declarations are removed for print to ensure clean PDF and paper output:
+
+```css src/App.css
+@media print {
+  #experience {
+    clip-path: none;
+  }
+  #sidebar {
+    clip-path: none;
+  }
+}
+```
+
+## iOS handling
+
+`clip-path` has rendering issues on iPhone and iPod. The `isIphone()` utility in `src/lib/utils.ts` detects these devices:
+
+```typescript src/lib/utils.ts
+export function isIphone() {
+  return /iPhone|iPod/.test(navigator.userAgent);
+}
+```
+
+When `isIphone()` returns `true`, the `.no-clip` CSS class is applied to elements that use `clip-path`. That class forcibly disables clipping:
+
+```css src/App.css
+.no-clip {
+  clip-path: none !important;
+}
+```
+
+A separate `isIos()` helper covers both iPhone and iPad:
+
+```typescript src/lib/utils.ts
+export function isIos() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+}
+```
+
+## Geist font loading
+
+`App.tsx` uses the `useFont` hook from `@react-hooks-library/core` to load the variable Geist font. The app renders a loading screen (`<Loading />`) until the font is available, preventing unstyled or mis-measured text on first render.
+
+```typescript src/App.tsx
+import { useFont } from "@react-hooks-library/core";
+import { Loading } from "components/styling";
+
+function App() {
+  const { error: fontError, loaded: fontLoaded } = useFont(
+    "Geist",
+    "/fonts/Geist/GeistVF.woff2"
+  );
+
+  const [delayFinished, setDelayFinished] = useState(false);
+
+  useEffect(() => {
+    if (fontLoaded || fontError) {
+      setTimeout(() => setDelayFinished(true), 1);
+    }
+  }, [fontLoaded, fontError]);
+
+  if (!fontLoaded) return <Loading />;
+  if (!delayFinished) return null;
+
+  return (/* routes */);
+}
+```
+
+The one-millisecond delay after `fontLoaded` flips gives the browser a single frame to apply the new font metrics before the resume renders, avoiding layout shift.
+
+<Warning>
+  The `GeistVF.woff2` file must be present at `/public/fonts/Geist/GeistVF.woff2`. If the file is missing, `fontError` becomes truthy and the app unblocks anyway, but the fallback system font will be used instead.
+</Warning>
+
+## Custom Tailwind configuration
+
+`tailwind.config.js` extends the default theme with several project-specific additions.
+
+### `print:` breakpoint
+
+A custom `print` screen allows Tailwind utility classes to target print output:
+
+```javascript tailwind.config.js
+extend: {
+  screens: {
+    print: { raw: "print" },
+  },
+},
+```
+
+Use it like any other responsive prefix — `print:hidden` hides an element only when printing.
+
+### Custom box shadows
+
+Three named shadows are available as Tailwind utilities:
+
+```javascript tailwind.config.js
+boxShadow: {
+  pressed: "rgba(0, 0, 0, 0.20) 0px 2px 4px 0px inset",
+  macbook:
+    "rgba(0, 0, 0, 0.4) 0px 2px 4px, rgba(0, 0, 0, 0.3) 0px 7px 13px -3px, rgba(0, 0, 0, 0.2) 0px -3px 0px inset",
+  lsgraf: "rgba(0, 0, 0, 0.1) -4px 9px 25px -6px",
+},
+```
+
+| Class | Effect |
+|---|---|
+| `shadow-pressed` | Inset shadow giving a pushed-in button feel |
+| `shadow-macbook` | Deep layered shadow resembling a MacBook display edge |
+| `shadow-lsgraf` | Soft side shadow for card elevation |
+
+Use them as standard Tailwind classes: `className="shadow-macbook"`.

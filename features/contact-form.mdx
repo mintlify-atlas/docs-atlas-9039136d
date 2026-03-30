@@ -1,0 +1,143 @@
+---
+title: "Contact form"
+description: "The contact modal and form — how it uses web3forms, the required VITE_MAIL_KEY environment variable, form fields, and email obfuscation."
+---
+
+The contact form allows visitors to send messages directly from the resume site. It is implemented as a shadcn/ui `Dialog` modal containing a `react-hook-form`-managed form that submits to [web3forms](https://web3forms.com) — a free, no-backend form submission service.
+
+## Architecture
+
+The contact UI is split into two components:
+
+| Component | Path | Role |
+|---|---|---|
+| `Mail` | `src/components/modals/mail/index.tsx` | Dialog wrapper — renders a `DialogTrigger` and `DialogContent` |
+| `Contact` | `src/components/forms/mail-form/index.tsx` | Form logic — `react-hook-form` + `useWeb3Forms` hook |
+
+`Mail` is a generic modal wrapper that accepts a `trigger` prop (the element that opens the dialog) and renders `children` inside `DialogContent`. The `Contact` form is passed as `children`.
+
+```tsx src/components/modals/mail/index.tsx
+const Mail: React.FC<Props> = ({ children, trigger, triggerClass, contentClass, className }) => (
+  <div className={cn("", className)}>
+    <Dialog>
+      <DialogTrigger className={triggerClass}>
+        {trigger || "Mail me"}
+      </DialogTrigger>
+      <DialogContent className={contentClass}>{children}</DialogContent>
+    </Dialog>
+  </div>
+);
+```
+
+## web3forms setup
+
+The `Contact` form uses the `@web3forms/react` hook to handle submission:
+
+```typescript src/components/forms/mail-form/index.tsx
+import useWeb3Forms from "@web3forms/react";
+
+const { submit: submitWeb3Form } = useWeb3Forms({
+  access_key: import.meta.env.VITE_MAIL_KEY,
+  onSuccess: (msg) => {
+    setIsSuccess(true);
+    setMessage(msg);
+    reset();
+  },
+  onError: (msg) => {
+    setIsSuccess(false);
+    setMessage(msg);
+  },
+});
+```
+
+The `access_key` is your web3forms API key, provided via the `VITE_MAIL_KEY` environment variable stored in the `./env/` directory.
+
+<Warning>
+  Without a valid web3forms access key, form submissions will silently fail or return an error response. Create your key at [web3forms.com](https://web3forms.com) before deploying.
+</Warning>
+
+## Environment variable
+
+The form requires `VITE_MAIL_KEY` to be set in your environment file:
+
+```bash env/.env
+VITE_MAIL_KEY=your-web3forms-access-key
+```
+
+<Steps>
+  <Step title="Get a free access key">
+    Go to [https://web3forms.com](https://web3forms.com) and enter your email address. web3forms sends you an access key immediately — no account registration required.
+  </Step>
+  <Step title="Set the environment variable">
+    Create or edit `env/.env` in the project root and add `VITE_MAIL_KEY=<your-key>`.
+  </Step>
+  <Step title="Verify the component reads the env var">
+    Confirm that `access_key` in `src/components/forms/mail-form/index.tsx` is set to `import.meta.env.VITE_MAIL_KEY` so it reads your key at build time.
+  </Step>
+</Steps>
+
+## Form fields
+
+The `Contact` form collects the following fields, all managed by `react-hook-form`:
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `name` | text | Yes | Required, max 80 characters |
+| `company` | text | No | Max 80 characters |
+| `email` | email | Yes | Required, must match `/^\S+@\S+$/i` |
+| `subject` | text | No | Max 60 characters |
+| `message` | textarea | Yes | Required |
+| `botcheck` | checkbox (hidden) | — | Honeypot field for spam prevention |
+
+### `from_name` construction
+
+Before submitting, the `onSubmit` handler constructs a `from_name` string based on which optional fields were filled in:
+
+```typescript src/components/forms/mail-form/index.tsx
+let fromName = "Site User";
+if (data.company && data.name) {
+  fromName = `${data.company} | ${data.name}`;
+} else if (data.company) {
+  fromName = `${data.company} | Site user`;
+} else if (data.name) {
+  fromName = `${data.name}`;
+}
+
+submitWeb3Form({
+  ...data,
+  from_name: fromName,
+  subject: data.subject || `New Contact Form Submission from ${data.name || "Site User"}`,
+});
+```
+
+### Submission states
+
+After submission, the form displays a message below the submit button:
+
+| State | Display |
+|---|---|
+| Submitting | Animated spinner replaces button label |
+| Success | Green text: server-provided success message or "Success. Message sent successfully" |
+| Error | Red text: server-provided error message or "Something went wrong. Please try later." |
+
+On success, the form is reset via `react-hook-form`'s `reset()`. The `keepDirtyValues: true` option is set in `resetOptions`, but note that `reset()` is called with no arguments on success, which clears all fields.
+
+## Email obfuscation
+
+The contact email address is also exposed on the site as an obfuscated image-based fallback, located in `src/lib/email-obfuscator.html`. The technique encodes the email address as pixel data in a PNG image (`public/email-obfuscator.png`) and decodes it at runtime using a `<canvas>` element:
+
+```html src/lib/email-obfuscator.html
+<img src='email-obfuscator.png' style='display:none'>
+<canvas style='display:none'></canvas>
+<script>
+  // Reads pixel RGB data from the canvas, converts bits to ASCII,
+  // base64-decodes up to 100 times, then replaces the container
+  // element's outerHTML with the decoded mailto link.
+</script>
+```
+
+This prevents email harvesting bots from reading the address directly from the page source or DOM.
+
+<Note>
+  The modal form provides a direct "Open" button that calls `window.open(\`mailto:${infoData.email}\`)` as an alternative to submitting the web3forms form. Both paths are available to the user.
+</Note>

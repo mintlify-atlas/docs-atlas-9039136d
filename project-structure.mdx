@@ -1,0 +1,177 @@
+---
+title: Project structure
+description: How the src/ directory is organized — components, data, lib, assets, and types.
+---
+
+Resume Builder is a Vite + React 18 SPA. All application code lives under `src/`.
+
+## Directory tree
+
+```
+src/
+├── App.tsx                  # Root component — routing and font loading gate
+├── App.css
+├── main.tsx                 # React DOM entry point
+├── index.css
+├── vite-env.d.ts
+├── assets/
+│   ├── fonts.css            # @font-face declarations for Geist
+│   └── react.svg
+├── components/
+│   ├── ResumeView.tsx       # Route-level component — reads :variant param
+│   ├── resume/              # Web view resume layout
+│   │   ├── resume-container/
+│   │   ├── sidebar/
+│   │   │   ├── info/
+│   │   │   └── skills/
+│   │   ├── experience/
+│   │   │   ├── card/
+│   │   │   └── container/
+│   │   ├── bottom/
+│   │   ├── cutout/
+│   │   └── index.ts
+│   ├── resume-pdf/          # @react-pdf/renderer PDF layout
+│   │   ├── index.tsx
+│   │   └── styles.ts
+│   ├── taskbar/             # Top menubar (share, download, print, edit)
+│   │   └── index.tsx
+│   ├── modals/
+│   │   └── mail/            # Contact form modal
+│   ├── forms/
+│   │   └── mail-form/       # react-hook-form contact form
+│   ├── styling/             # Decorative / loading UI
+│   │   ├── loading/
+│   │   └── screentone/
+│   └── ui/                  # shadcn/ui primitives (New York style, slate base)
+│       ├── avatar.tsx
+│       ├── badge.tsx
+│       ├── button.tsx
+│       ├── card.tsx
+│       ├── corner-button.tsx
+│       ├── dialog.tsx
+│       ├── icon-with-text.tsx
+│       ├── input.tsx
+│       ├── menubar.tsx
+│       ├── skeleton.tsx
+│       ├── textarea.tsx
+│       ├── toast.tsx
+│       ├── toaster.tsx
+│       └── use-toast.ts
+├── data/
+│   ├── data.ts              # All resume content and variant config
+│   └── types.ts             # TypeScript types: Info, Exp, Skills, Edu, Cert, ResumeVariant
+├── lib/
+│   ├── utils.ts             # isProd(), isDev(), isTest(), cn()
+│   └── clipboardFunctions.ts  # Clipboard API with iOS fallback
+└── types/
+    └── html2pdf.d.ts        # Type declaration for html2pdf
+```
+
+## Folder reference
+
+### `components/resume/`
+
+The web-view resume layout. `ResumeContainer` holds a ref used by `react-to-print` for browser printing. Sub-folders map to visual regions of the page:
+
+| Folder | Contents |
+|---|---|
+| `resume-container/` | Outer wrapper; holds the print ref |
+| `sidebar/` | Left column — personal info (`info/`) and skills list (`skills/`) |
+| `experience/` | Right column — individual role cards (`card/`) inside a flex container (`container/`) |
+| `bottom/` | Education and certifications row |
+| `cutout/` | Decorative geometric clip-path element |
+
+### `components/resume-pdf/`
+
+A parallel set of components built with `@react-pdf/renderer` that produce a downloadable PDF. `index.tsx` is the PDF document root and `styles.ts` holds the `StyleSheet.create` definitions. Both the web view and the PDF read from the same exports in `src/data/data.ts`.
+
+### `components/taskbar/`
+
+The top menubar rendered above the resume. Actions include sharing the resume URL, triggering the PDF download, opening the print dialog, and toggling edit mode (development only). Edit mode state is stored in `localStorage` and is not available in production.
+
+### `components/modals/` and `components/forms/`
+
+The contact form is split across two folders:
+
+- `modals/mail/` — Radix UI `Dialog` wrapper that opens the form in an overlay
+- `forms/mail-form/` — `react-hook-form` form component that submits to web3forms using the `VITE_MAIL_KEY` environment variable
+
+### `components/styling/`
+
+Decorative and transitional UI components:
+
+- `loading/` — Full-screen loading screen shown while the Geist font loads
+- `screentone/` — Halftone dot overlay for background texture
+
+### `components/ui/`
+
+shadcn/ui component primitives (New York style, slate base color) built on top of Radix UI. These are owned source files — not imported from a package — so you can edit them directly. New primitives should follow the same pattern.
+
+### `data/`
+
+All resume content lives here. Edit `data.ts` to update what appears on every variant:
+
+| Export | Type | Purpose |
+|---|---|---|
+| `infoData` | `Info` | Name, contact details, portfolio and LinkedIn URLs |
+| `experienceData` | `Exp[]` | Work experience for the `default` variant |
+| `skillsData` | `Skills[]` | Skill categories and items for the `default` variant |
+| `eduData` | `Edu[]` | Education entries |
+| `certData` | `Cert[]` | Certifications |
+| `resumeConfig` | `Record<string, ResumeVariant>` | Map of all variants (`default`, `cv`, `shopify`) |
+| `DEFAULT_VARIANT` | `string` | Controls which variant `/` redirects to (`"default"`) |
+
+### `lib/`
+
+Shared utility functions:
+
+- `utils.ts` — `isProd()`, `isDev()`, `isTest()` environment helpers plus the `cn()` class-merging utility (clsx + tailwind-merge)
+- `clipboardFunctions.ts` — Clipboard API wrapper with an iOS-specific fallback for copying the resume URL
+
+### `assets/`
+
+Static assets bundled by Vite. `fonts.css` declares the `@font-face` rule for the Geist variable font (`GeistVF.woff2`), which is loaded via a custom hook in `App.tsx` before the resume renders.
+
+### `types/`
+
+Hand-written TypeScript declaration files. Currently contains `html2pdf.d.ts`, which types the `html2pdf.js` library.
+
+## Path aliases
+
+Both `tsconfig.json` and `vite.config.ts` define the same set of aliases so that TypeScript and the Vite bundler resolve them identically:
+
+```ts vite.config.ts
+resolve: {
+  alias: {
+    src:        "/src",
+    components: "/src/components",
+    ui:         "/src/components/ui",
+    data:       "/src/data",
+    assets:     "/src/assets",
+    lib:        "/src/lib",
+  },
+},
+```
+
+```json tsconfig.json
+"paths": {
+  "src/*":        ["./src/*"],
+  "components/*": ["./src/components/*"],
+  "ui/*":         ["./src/components/ui/*"],
+  "data/*":       ["./src/data/*"],
+  "assets":       ["./src/assets/*"],
+  "lib/*":        ["./src/lib/*"]
+}
+```
+
+Use these aliases everywhere instead of relative paths. For example:
+
+```ts
+import { DEFAULT_VARIANT } from "data/data";
+import { Loading } from "components/styling";
+import { cn } from "lib/utils";
+```
+
+<Note>
+  Each component folder uses an `index.ts` barrel export. Import from the folder name, not the file directly — for example, `import { Loading } from "components/styling"` rather than `import Loading from "components/styling/loading/index"`.
+</Note>

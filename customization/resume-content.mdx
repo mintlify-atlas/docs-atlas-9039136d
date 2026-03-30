@@ -1,0 +1,261 @@
+---
+title: "Editing resume content"
+description: "All resume content lives in a single TypeScript file. Learn how to update personal info, work experience, skills, education, certifications, and current projects."
+---
+
+All resume content is defined in `src/data/data.ts`. Editing that one file is the only thing required to update what appears on the resume — both the web view and the PDF download consume the same exported data objects.
+
+## Data objects
+
+The file exports six objects used by `resumeConfig` to populate every resume variant.
+
+### `infoData`
+
+Personal contact and link information, typed as `Info`.
+
+```typescript src/data/data.ts
+export const infoData: Info = {
+  name: "Elliott Mejia",
+  tel: "(206) 792-6241",
+  email: "info@elliottmejia.com",
+  emailShort: "info@elliottmejia",
+  portfolio: "https://www.elliottmejia.com",
+  portfolioShort: "elliottmejia.com",
+  linkedin: "https://www.linkedin.com/in/elliott-mejia/",
+  linkedinShort: "/in/elliott-mejia/",
+};
+```
+
+The full `Info` type from `src/data/types.ts`:
+
+```typescript src/data/types.ts
+export type Info = {
+  name: string;
+  tel?: string;
+  email?: string;
+  emailShort?: string;
+  portfolio?: string;
+  portfolioShort?: string;
+  linkedin?: string;
+  linkedinShort?: string;
+};
+```
+
+`name` is the only required field. All other fields are optional — omit any you don't want rendered.
+
+### `experienceData`
+
+An array of work experience entries, each typed as `Exp`.
+
+```typescript src/data/data.ts
+export const experienceData: Exp[] = [
+  {
+    title: "Freelance API Integration Specialist | Technical Consultant",
+    company: "Parahumana",
+    location: "Los Angeles, CA",
+    startDate: "June 2023",
+    endDate: "Present",
+    entries: [
+      "Provided technical consultation and API integration support for clients across multiple verticals",
+      "Integrated SaaS platforms (Notion, Google Sheets, Etsy, Shopify) via REST APIs",
+    ],
+  },
+];
+```
+
+The `Exp` type:
+
+```typescript src/data/types.ts
+export type Exp = {
+  title: string;
+  company: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  entries: string[];
+};
+```
+
+`entries` is an array of bullet-point strings rendered as a list under each job heading. All fields are required.
+
+### `skillsData`
+
+An array of skill categories, each typed as `Skills`.
+
+```typescript src/data/data.ts
+export const skillsData: Skills[] = [
+  {
+    title: "Languages",
+    skills: [
+      "JavaScript (+ Typescript)",
+      "Python",
+      "Ruby",
+      "CSS (SASS, Tailwind)",
+    ],
+  },
+  {
+    title: "Libraries & Frameworks",
+    skills: ["Node.js", "Next.js", "Django", "Rest APIs", "GraphQL"],
+  },
+];
+```
+
+The `Skills` type:
+
+```typescript src/data/types.ts
+export type Skills = {
+  title: string;
+  skills: string[];
+};
+```
+
+Each object renders as a labeled group in the sidebar. Add, remove, or rename groups as needed.
+
+### `eduData`
+
+An array of education entries, each typed as `Edu`.
+
+```typescript src/data/data.ts
+export const eduData: Edu[] = [
+  {
+    institution: "North Seattle College",
+    location: "Seattle, WA",
+    degree: "Coursework in Computer Science",
+    startDate: "2018",
+    endDate: "2019",
+  },
+];
+```
+
+The `Edu` type:
+
+```typescript src/data/types.ts
+export type Edu = {
+  institution: string;
+  location?: string;
+  degree: string;
+  startDate: string;
+  endDate: string;
+};
+```
+
+### `certData`
+
+An array of certification issuers, each containing one or more individual certs.
+
+```typescript src/data/data.ts
+export const certData: Cert[] = [
+  {
+    issuer: "Shopify",
+    certs: [
+      {
+        title: "Liquid Storefronts for Theme Developers",
+        issueDate: "2022",
+      },
+    ],
+  },
+  {
+    issuer: "Google",
+    certs: [
+      {
+        title: "Google Data Analytics",
+        issueDate: "2024",
+      },
+    ],
+  },
+];
+```
+
+The `Cert` type:
+
+```typescript src/data/types.ts
+export type Cert = {
+  issuer: string;
+  certs: {
+    title: string;
+    issueDate: string;
+  }[];
+};
+```
+
+Group multiple certifications from the same issuer under a single `Cert` object.
+
+### `currentProjects`
+
+A plain string array of short project descriptions rendered in the resume footer.
+
+```typescript src/data/data.ts
+export const currentProjects: string[] = [
+  "Restaurant-style ticket printer task-management integration with ClickUp and an old Raspberry Pi",
+  "A spectrogram plugin that detects RMS values across draggable frequency bands using JUCE framework in C++",
+];
+```
+
+## Editing workflow
+
+<Steps>
+  <Step title="Open the data file">
+    Open `src/data/data.ts` in your editor. All content edits happen in this single file.
+  </Step>
+  <Step title="Update personal info">
+    Edit the `infoData` object near the top of the file. Replace values with your own name, contact details, and profile URLs. Remove any optional fields you don't want to display.
+
+    ```typescript
+    export const infoData: Info = {
+      name: "Your Name",
+      email: "you@example.com",
+      emailShort: "you@example",
+      portfolio: "https://yoursite.com",
+      portfolioShort: "yoursite.com",
+      linkedin: "https://www.linkedin.com/in/your-profile/",
+      linkedinShort: "/in/your-profile/",
+    };
+    ```
+  </Step>
+  <Step title="Update experience entries">
+    Edit the `experienceData` array. Each object represents one position. Add strings to `entries` for bullet points. Remove an entire object to drop a role from the default variant.
+
+    ```typescript
+    export const experienceData: Exp[] = [
+      {
+        title: "Senior Engineer",
+        company: "Acme Corp",
+        location: "Remote",
+        startDate: "January 2022",
+        endDate: "Present",
+        entries: [
+          "Led backend API redesign reducing p99 latency by 40%",
+          "Mentored three junior engineers through weekly code review sessions",
+        ],
+      },
+    ];
+    ```
+  </Step>
+  <Step title="Update skills">
+    Edit `skillsData`. Each object is one labeled group rendered in the sidebar. Rename the `title`, swap out skill strings, or add new group objects.
+
+    ```typescript
+    export const skillsData: Skills[] = [
+      { title: "Languages", skills: ["TypeScript", "Python", "Go"] },
+      { title: "Platforms", skills: ["AWS", "Vercel", "Docker"] },
+    ];
+    ```
+  </Step>
+  <Step title="Update education and certifications">
+    Edit `eduData` for degrees and coursework. Edit `certData` for professional certifications. Both accept arrays, so you can list multiple entries.
+  </Step>
+  <Step title="Update current projects">
+    Edit the `currentProjects` array. Each string becomes one bullet in the "Current Projects" section at the bottom of the resume.
+  </Step>
+  <Step title="Preview your changes">
+    Run `npm run dev` and open `http://localhost:5173`. Changes are reflected immediately. Use the print or PDF download button in the taskbar to verify the PDF output.
+  </Step>
+</Steps>
+
+<Note>
+  Both the web renderer (`src/components/resume/`) and the PDF renderer (`src/components/resume-pdf/`) import from the same `src/data/data.ts` exports. A single edit updates both outputs.
+</Note>
+
+<Tip>
+  For a role-specific resume with different experience or skills, create a variant in `resumeConfig` instead of overwriting the base arrays. See [Adding a resume variant](/customization/adding-variants).
+</Tip>

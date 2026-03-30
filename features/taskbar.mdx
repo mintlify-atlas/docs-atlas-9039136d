@@ -1,0 +1,98 @@
+---
+title: "Taskbar"
+description: "The taskbar menubar component — its menu items, props, clipboard copy behavior, PDF download trigger, and dev-only edit mode toggle."
+---
+
+The `Taskbar` component renders a horizontal menubar at the top of the page, built on shadcn/ui's `Menubar` primitives (Radix UI underneath). It exposes three menus: Share, Download, and Edit.
+
+```tsx src/components/taskbar/index.tsx
+type Props = {
+  handleDownload: () => void;
+  editToggle: () => void;
+  hostedDomain: string;
+};
+
+const Taskbar = ({ handleDownload, editToggle, hostedDomain }: Props) => { ... };
+```
+
+| Prop | Type | Description |
+|---|---|---|
+| `handleDownload` | `() => void` | Triggers PDF generation and download. Passed in from `ResumeView`. |
+| `editToggle` | `() => void` | Toggles edit mode on/off. Passed in from `ResumeView`. |
+| `hostedDomain` | `string` | The URL copied to clipboard when the user clicks "Copy Link". Sourced from `config.hostedDomain`. |
+
+## Menu items
+
+### Share — copy link
+
+The Share menu contains a single "Copy Link" item. Clicking it copies `hostedDomain` to the clipboard and shows a toast notification:
+
+```typescript src/components/taskbar/index.tsx
+const handleCopyLink = () => {
+  toast({
+    title: "Link copied to clipboard",
+    description:
+      "Share it with your favorite recruiter... If that's you, you're my favorite recruiter!",
+  });
+  clipboardCopy(hostedDomain);
+};
+```
+
+`clipboardCopy` is imported from `src/lib/utils.ts` and delegates to `copyToClipboard` in `src/lib/clipboardFunctions.ts`. On iOS, the clipboard implementation falls back from `navigator.clipboard` to `document.execCommand("copy")` to handle Safari's clipboard API restrictions.
+
+### Download — PDF export
+
+The Download trigger is a direct-action button (no dropdown) rendered with a download icon. Clicking the `MenubarTrigger` directly calls `handleDownload`:
+
+```tsx src/components/taskbar/index.tsx
+<MenubarMenu>
+  <MenubarTrigger onClick={handleDownload}>
+    <Icon icon="typcn:download" height="22px" />
+  </MenubarTrigger>
+</MenubarMenu>
+```
+
+This calls the `handleDownload` function from `ResumeView`, which generates the PDF Blob and triggers a file download. See [PDF export](/features/pdf-export) for full details.
+
+### Edit — dev-only
+
+The Edit menu is hidden in production. It is rendered only when `isProd()` returns `false` (`import.meta.env.MODE !== "production"`):
+
+```tsx src/components/taskbar/index.tsx
+{!isProd() && (
+  <MenubarMenu>
+    <MenubarTrigger>Edit</MenubarTrigger>
+    <MenubarContent>
+      <MenubarCheckboxItem
+        checked={isCheckedEdit}
+        onClick={handleEditToggle}
+      >
+        Enable Edit Mode
+      </MenubarCheckboxItem>
+    </MenubarContent>
+  </MenubarMenu>
+)}
+```
+
+<Note>
+  The Edit menu is never rendered in a production build. It is only accessible when running the dev server (`npm run dev`) or a non-production preview.
+</Note>
+
+## Edit mode
+
+Edit mode is stored in `localStorage` under the key `editModeEnabled`. Toggling the checkbox writes the new boolean string value and updates both the taskbar's local checkbox state and `ResumeView`'s `editModeEnabled` state:
+
+```typescript src/components/ResumeView.tsx
+const handleEditToggle = () => {
+  localStorage.setItem("editModeEnabled", (!editModeEnabled).toString());
+  setEditModeEnabled(!editModeEnabled);
+};
+```
+
+When `editModeEnabled` is `true`, a `CornerButton` component becomes visible in `ResumeView`. Clicking the `CornerButton` (via `handlePageEdit`) toggles inline editing of the resume content. Edit mode state persists across page refreshes because it is read from `localStorage` on mount via `getEditModeFromStorage`.
+
+```typescript src/lib/utils.ts
+export const getEditModeFromStorage = (): boolean => {
+  return localStorage.getItem("editModeEnabled") === "true";
+};
+```

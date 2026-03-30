@@ -1,0 +1,55 @@
+---
+title: Introduction
+description: A React 18 SPA for building, sharing, and exporting a personal resume with variant-based routing and PDF generation.
+---
+
+Resume Builder is a data-driven React application that lets you maintain multiple tailored versions of your resume — each served at its own URL — while sharing a single codebase and design system.
+
+All resume content lives in one file (`src/data/data.ts`). You edit your data once and the changes flow automatically to the web view, the browser print layout, and the downloadable PDF.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Clone the repo, install dependencies, and run the dev server in minutes.
+  </Card>
+  <Card title="Project structure" icon="folder-tree" href="/project-structure">
+    Understand how components, data, and routes are organized.
+  </Card>
+  <Card title="Resume variants" icon="copy" href="/concepts/variants">
+    Learn how to serve different resume versions at different URLs.
+  </Card>
+  <Card title="PDF export" icon="file-pdf" href="/features/pdf-export">
+    Generate a downloadable PDF from the same data that drives the web view.
+  </Card>
+  <Card title="Customization" icon="paintbrush" href="/customization/resume-content">
+    Update your personal info, experience, skills, education, and certifications.
+  </Card>
+  <Card title="Deploy to Vercel" icon="cloud" href="/deployment/vercel">
+    Ship your resume as a static site with one command.
+  </Card>
+</CardGroup>
+
+## How it works
+
+<Steps>
+  <Step title="Edit your data">
+    Open `src/data/data.ts` and update `infoData`, `experienceData`, `skillsData`, `eduData`, and `certData` with your own information.
+  </Step>
+  <Step title="Create variants (optional)">
+    Add a new entry to `resumeConfig` to create a tailored version of your resume for a specific role or industry. Each variant is accessible at `/:variant`.
+  </Step>
+  <Step title="Run locally">
+    Start the Vite dev server with `npm run dev`. Visit `http://localhost:5173` and you will be redirected to the default variant.
+  </Step>
+  <Step title="Deploy">
+    Push to GitHub and connect the repo to Vercel. The site builds automatically on every push.
+  </Step>
+</Steps>
+
+## Key features
+
+- **Variant routing** — serve `default`, `cv`, `shopify`, or any custom variant at `/:variant`
+- **PDF download** — one-click PDF generation via `@react-pdf/renderer`, using the same data as the web view
+- **Print support** — print-optimized CSS hides interactive elements and formats for 8.5" paper
+- **Data-driven** — update all resume content in a single TypeScript file
+- **Geometric aesthetic** — CSS `clip-path` polygons and the Geist font for a distinctive visual style
+- **iOS compatible** — clip-path rendering is automatically disabled on iPhone and iPod

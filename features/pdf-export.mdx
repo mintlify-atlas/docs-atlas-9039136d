@@ -1,0 +1,121 @@
+---
+title: "PDF export"
+description: "How the resume is rendered as a downloadable PDF using @react-pdf/renderer, including the dual rendering system, bullet limit behavior, and document structure."
+---
+
+The resume supports two independent rendering paths that consume the same data from `src/data/data.ts`:
+
+<CardGroup cols={2}>
+  <Card title="Web view" icon="monitor">
+    React components in `components/resume/` render the resume in the browser for display and browser printing via `react-to-print`.
+  </Card>
+  <Card title="PDF download" icon="file-down">
+    `@react-pdf/renderer` components in `components/resume-pdf/` generate a downloadable PDF Blob entirely in the browser — no server required.
+  </Card>
+</CardGroup>
+
+## `handleDownload` function
+
+The `handleDownload` function in `ResumeView.tsx` orchestrates the PDF generation and file download:
+
+```typescript src/components/ResumeView.tsx
+const handleDownload = async () => {
+  const filename = `${config.info.name.replace(/\s+/g, "_")}_Resume.pdf`;
+  const isCV = variant !== DEFAULT_VARIANT;
+  const blob = await pdf(<ResumePDF config={config} unlimitBullets={isCV} />).toBlob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+```
+
+<Steps>
+  <Step title="Derive filename">
+    Spaces in `config.info.name` are replaced with underscores to produce a filename like `Elliott_Mejia_Resume.pdf`.
+  </Step>
+  <Step title="Determine variant">
+    If the current route variant differs from `DEFAULT_VARIANT`, the resume is treated as a CV and `unlimitBullets` is set to `true`.
+  </Step>
+  <Step title="Generate Blob">
+    `pdf(...).toBlob()` from `@react-pdf/renderer` renders the `ResumePDF` component tree to a PDF Blob in-browser without any network requests.
+  </Step>
+  <Step title="Trigger download">
+    A temporary object URL is created, assigned to a programmatically created `<a>` element, clicked, then immediately revoked to free memory.
+  </Step>
+</Steps>
+
+## Bullet limit (`unlimitBullets`)
+
+Experience entries are capped to keep the default resume to a single page. The CV variant removes this cap to export all bullet points.
+
+```typescript src/components/resume-pdf/index.tsx
+const MAX_BULLETS_PER_JOB = 9;
+
+const ResumePDF = ({ config, unlimitBullets }: Props) => {
+  const bulletLimit = unlimitBullets ? undefined : MAX_BULLETS_PER_JOB;
+  // ...
+  (bulletLimit ? job.entries.slice(0, bulletLimit) : job.entries).map(...)
+};
+```
+
+| Variant | `unlimitBullets` | Behavior |
+|---|---|---|
+| `DEFAULT_VARIANT` | `false` | Each job capped at 9 bullet points |
+| Any other variant (CV) | `true` | All bullet points exported |
+
+## `ResumePDF` component structure
+
+The PDF document uses a US Letter page (`size="LETTER"`) with a two-column layout. All styles are defined with `StyleSheet.create` in `components/resume-pdf/styles.ts`.
+
+```tsx src/components/resume-pdf/index.tsx
+<Document>
+  <Page size="LETTER" style={styles.page}>
+    {/* Left column — 30% width */}
+    <View style={styles.leftColumn}>
+      {/* Name, Contact, Skills, Education, Current Projects */}
+    </View>
+
+    {/* Right column — 70% width */}
+    <View style={styles.rightColumn}>
+      {/* Experience, Certifications */}
+    </View>
+  </Page>
+</Document>
+```
+
+<CardGroup cols={2}>
+  <Card title="Left column (30%)" icon="layout-sidebar">
+    Name, Contact (phone, email, portfolio, LinkedIn), Skills (grouped by category), Education, Current Projects
+  </Card>
+  <Card title="Right column (70%)" icon="layout-sidebar-right">
+    Experience (job title, company, location, dates, bullet points), Certifications
+  </Card>
+</CardGroup>
+
+### Page styles
+
+| Property | Value |
+|---|---|
+| Background | `#ffffff` |
+| Font family | `Helvetica` / `Helvetica-Bold` |
+| Base font size | `10pt` |
+| Page padding | `36pt` (0.5 inch margins) |
+| Column divider | 1pt border, color `#e0e0e0` |
+| Left column width | 30% |
+| Right column width | 70% |
+
+## Hyphenation
+
+By default, `@react-pdf/renderer` inserts soft hyphens when words wrap across lines. This is explicitly disabled so words wrap whole to the next line:
+
+```typescript src/components/resume-pdf/index.tsx
+// Disable hyphenation - words wrap to next line instead of breaking with "-"
+Font.registerHyphenationCallback((word) => [word]);
+```
+
+<Note>
+  The hyphenation callback is registered at module load time, before any `ResumePDF` component is rendered. It applies globally to all text in the PDF document.
+</Note>

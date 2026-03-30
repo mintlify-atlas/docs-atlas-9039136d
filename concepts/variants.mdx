@@ -1,0 +1,148 @@
+---
+title: "Resume variants"
+description: "How the resume builder serves tailored versions of the resume from a single codebase using URL-based variant keys."
+---
+
+A **variant** is a named configuration of the resume served at `/:variant`. Each variant composes the same TypeScript types but supplies different content — different experience bullet points, different skill categories, or an expanded work history — to target a specific audience or application.
+
+The active variant is determined entirely by the URL. No query parameters, cookies, or session state are involved.
+
+## Built-in variants
+
+<CardGroup cols={3}>
+  <Card title="default" icon="file-lines">
+    General-purpose resume. Three most recent roles with broad skill categories covering languages, frameworks, tools, databases, cloud, and analytics.
+  </Card>
+  <Card title="cv" icon="scroll">
+    Extended curriculum vitae. Includes all `default` experience plus two earlier roles: Cork Genius (e-commerce support/admin) and HexClad (sales). Useful for applications requesting a complete work history.
+  </Card>
+  <Card title="shopify" icon="shop">
+    Shopify-focused resume. Rewrites the three core experience entries to emphasize Shopify-specific work and replaces the skill set with Shopify-centric categories (Shopify Platform, Checkout Extensibility, App Bridge, etc.).
+  </Card>
+</CardGroup>
+
+### Accessing variants in the browser
+
+| URL path    | Variant served |
+| ----------- | -------------- |
+| `/`         | Redirects to `/default` |
+| `/default`  | Default resume |
+| `/cv`       | Extended CV    |
+| `/shopify`  | Shopify-focused resume |
+
+<Tip>
+  Any unknown path (e.g., `/foo`) redirects to `/default` via the fallback in `ResumeView`. See [Routing](/concepts/routing) for details.
+</Tip>
+
+## The `resumeConfig` object
+
+`resumeConfig` is a `Record<string, ResumeVariant>` exported from `src/data/data.ts`. The URL param is used directly as the lookup key.
+
+```typescript src/data/data.ts
+export const resumeConfig: Record<string, ResumeVariant> = {
+  default: {
+    hostedDomain: HOSTED_DOMAIN,
+    info: infoData,
+    experience: experienceData,
+    skills: skillsData,
+    education: eduData,
+    certifications: certData,
+    currentProjects: currentProjects,
+  },
+  cv: {
+    hostedDomain: HOSTED_DOMAIN,
+    info: infoData,
+    experience: cvExp,         // experienceData + corkGeniusExp + hexCladExp
+    skills: skillsData,
+    education: eduData,
+    certifications: certData,
+    currentProjects: currentProjects,
+  },
+  shopify: {
+    hostedDomain: HOSTED_DOMAIN,
+    info: infoData,
+    experience: shopifyExp,    // Shopify-specific rewrites of the three core roles
+    skills: shopifySkills,     // Shopify-focused skill categories
+    education: eduData,
+    certifications: certData,
+    currentProjects: currentProjects,
+  },
+};
+
+export const DEFAULT_VARIANT = "default";
+```
+
+All three variants share the same `info`, `education`, `certifications`, and `currentProjects`. Only `experience` and `skills` differ between them.
+
+## What differentiates each variant
+
+<AccordionGroup>
+  <Accordion title="default — experience">
+    Three roles in reverse chronological order:
+    1. Freelance API Integration Specialist | Technical Consultant — Parahumana (June 2023–Present)
+    2. Front End Developer (contract) — Dolls Kill (March 2023–June 2023)
+    3. Ecommerce Technical Coordinator — Lauren Moshi (November 2021–March 2023)
+
+    Bullet points emphasize general API integration, frontend work, and e-commerce platform management.
+  </Accordion>
+  <Accordion title="cv — experience">
+    All three `default` roles, plus two additional earlier entries appended at the bottom:
+    - Customer Service Support / E-Commerce Administrator — Cork Genius (June 2019–June 2021)
+    - Salesman — HexClad (2018–2019)
+
+    The `cv` variant is assembled with the spread operator: `const cvExp: Exp[] = [...experienceData, corkGeniusExp, hexCladExp]`.
+  </Accordion>
+  <Accordion title="shopify — experience and skills">
+    The same three core roles are rewritten with Shopify-specific framing. For example, the Parahumana entry focuses on Shopify webhook listeners, GraphQL API queries, and serverless middleware instead of general API integration. The Dolls Kill entry foregrounds the Magento-to-Shopify 2.0 migration and Shopify Scripts work.
+
+    The skill set replaces `skillsData` with `shopifySkills`, which uses these categories:
+    - Languages (JavaScript, Liquid, Python, Ruby, CSS)
+    - Shopify Platform (Shopify Plus, Scripts/Functions, Checkout Extensibility, App Bridge)
+    - APIs & Integrations (GraphQL Admin & Storefront, Webhooks, Node.js, Next.js)
+    - Tools & DevOps
+    - Database
+    - Analytics & Marketing
+  </Accordion>
+</AccordionGroup>
+
+## `DEFAULT_VARIANT` and the fallback redirect
+
+`DEFAULT_VARIANT` is exported as the string `"default"`. It is used in two places:
+
+1. **Root redirect** — `App.tsx` navigates `/` to `/${DEFAULT_VARIANT}` on load.
+2. **Unknown variant fallback** — `ResumeView.tsx` redirects to `/${DEFAULT_VARIANT}` when `resumeConfig[variant]` is `undefined`.
+
+```typescript src/data/data.ts
+export const DEFAULT_VARIANT = "default";
+```
+
+To change the default variant, update this single constant. Both redirect behaviors update automatically.
+
+## Adding a new variant
+
+<Steps>
+  <Step title="Define your data">
+    Create or compose the `Exp[]` and `Skills[]` arrays you need in `src/data/data.ts`. You can spread existing arrays and override specific entries.
+  </Step>
+  <Step title="Add an entry to resumeConfig">
+    Add a new key to `resumeConfig` with a `ResumeVariant` object:
+
+    ```typescript src/data/data.ts
+    export const resumeConfig: Record<string, ResumeVariant> = {
+      // existing variants...
+      frontend: {
+        hostedDomain: HOSTED_DOMAIN,
+        info: infoData,
+        experience: frontendExp,
+        skills: frontendSkills,
+        education: eduData,
+        certifications: certData,
+        currentProjects: currentProjects,
+      },
+    };
+    ```
+  </Step>
+  <Step title="Access the variant in the browser">
+    Navigate to `/:your-key` (e.g., `/frontend`). No router changes are needed — `/:variant` matches any path segment.
+  </Step>
+</Steps>

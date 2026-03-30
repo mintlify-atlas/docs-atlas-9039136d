@@ -1,0 +1,189 @@
+---
+title: "Adding a resume variant"
+description: "Create a tailored resume variant with its own experience, skills, and other data. Each variant is immediately accessible at its own URL route."
+---
+
+A resume variant is a named entry in the `resumeConfig` map in `src/data/data.ts`. Each variant holds its own copy of the resume data, so you can maintain distinct resumes for different roles or audiences without duplicating component code.
+
+The router in `App.tsx` maps `/:variant` directly to `resumeConfig`, so adding a key to the map is all that is needed to make the variant accessible at a URL.
+
+## The `ResumeVariant` type
+
+Every variant must conform to the `ResumeVariant` type defined in `src/data/types.ts`:
+
+```typescript src/data/types.ts
+export type ResumeVariant = {
+  hostedDomain: string;
+  info: Info;
+  experience: Exp[];
+  skills: Skills[];
+  education: Edu[];
+  certifications: Cert[];
+  currentProjects: string[];
+};
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `hostedDomain` | `string` | Base URL used for shareable resume links. Set to `HOSTED_DOMAIN` from the same file. |
+| `info` | `Info` | Personal contact and link data. |
+| `experience` | `Exp[]` | Ordered list of work experience entries. |
+| `skills` | `Skills[]` | Skill category groups rendered in the sidebar. |
+| `education` | `Edu[]` | Education history entries. |
+| `certifications` | `Cert[]` | Certification entries grouped by issuer. |
+| `currentProjects` | `string[]` | Short project descriptions for the footer section. |
+
+## Existing variants
+
+`resumeConfig` ships with three variants that illustrate the pattern:
+
+```typescript src/data/data.ts
+export const resumeConfig: Record<string, ResumeVariant> = {
+  default: {
+    hostedDomain: HOSTED_DOMAIN,
+    info: infoData,
+    experience: experienceData,
+    skills: skillsData,
+    education: eduData,
+    certifications: certData,
+    currentProjects: currentProjects,
+  },
+  cv: {
+    hostedDomain: HOSTED_DOMAIN,
+    info: infoData,
+    experience: cvExp,       // extends experienceData with corkGeniusExp + hexCladExp
+    skills: skillsData,
+    education: eduData,
+    certifications: certData,
+    currentProjects: currentProjects,
+  },
+  shopify: {
+    hostedDomain: HOSTED_DOMAIN,
+    info: infoData,
+    experience: shopifyExp,  // Shopify-focused rewrites of each role
+    skills: shopifySkills,   // Shopify-specific skill categories
+    education: eduData,
+    certifications: certData,
+    currentProjects: currentProjects,
+  },
+};
+```
+
+The `shopify` variant demonstrates the full pattern: it defines separate `shopifyExp` and `shopifySkills` arrays higher in the file, then references them in `resumeConfig`. The `default` and `cv` variants share most data and only diverge on `experience`.
+
+## Adding a new variant
+
+<Steps>
+  <Step title="Define variant-specific arrays">
+    Above the `resumeConfig` declaration, define any arrays that differ from the base data. You can reuse existing arrays for fields that stay the same.
+
+    This example creates a backend-engineering variant. Only `experience` and `skills` differ; everything else reuses the shared exports.
+
+    ```typescript src/data/data.ts
+    const backendExp: Exp[] = [
+      {
+        title: "Backend Engineer",
+        company: "Parahumana",
+        location: "Los Angeles, CA",
+        startDate: "June 2023",
+        endDate: "Present",
+        entries: [
+          "Designed event-driven webhook middleware for Shopify order sync with retry logic and idempotency guarantees",
+          "Built serverless monitoring dashboards querying Shopify Admin GraphQL API and surfacing KPIs to non-technical stakeholders",
+          "Architected REST API integrations between Shopify and third-party logistics providers using Node.js serverless functions",
+        ],
+      },
+      {
+        title: "Ecommerce Technical Coordinator",
+        company: "Lauren Moshi",
+        location: "Commerce, CA",
+        startDate: "November 2021",
+        endDate: "March 2023",
+        entries: [
+          "Developed a custom private Shopify app with dynamic webhook integrations for Listrak CDP/ESP",
+          "Maintained API integrations between Shopify and 3PL providers using serverless functions",
+          "Managed product data pipelines across four internal departments",
+        ],
+      },
+    ];
+
+    const backendSkills: Skills[] = [
+      {
+        title: "Languages",
+        skills: ["JavaScript (+ TypeScript)", "Python", "Go", "Ruby"],
+      },
+      {
+        title: "APIs & Integrations",
+        skills: [
+          "REST APIs",
+          "GraphQL (Admin & Storefront)",
+          "Webhooks & Event-Driven Systems",
+          "Node.js",
+        ],
+      },
+      {
+        title: "Infrastructure",
+        skills: ["AWS Lambda", "Docker", "Vercel", "Kubernetes"],
+      },
+      {
+        title: "Database",
+        skills: ["PostgreSQL", "MongoDB", "ElasticSearch", "MySQL"],
+      },
+    ];
+    ```
+  </Step>
+  <Step title="Add the variant to resumeConfig">
+    Add a new key to the `resumeConfig` object. The key becomes the URL path segment.
+
+    ```typescript src/data/data.ts
+    export const resumeConfig: Record<string, ResumeVariant> = {
+      default: { /* ... */ },
+      cv: { /* ... */ },
+      shopify: { /* ... */ },
+      backend: {
+        hostedDomain: HOSTED_DOMAIN,
+        info: infoData,
+        experience: backendExp,
+        skills: backendSkills,
+        education: eduData,
+        certifications: certData,
+        currentProjects: currentProjects,
+      },
+    };
+    ```
+  </Step>
+  <Step title="Access the new variant">
+    The new variant is immediately accessible at `/:variantName`. With the dev server running, navigate to:
+
+    ```
+    http://localhost:5173/backend
+    ```
+
+    No routing changes are required. `ResumeView` reads the `:variant` param from the URL and looks up the matching entry in `resumeConfig`.
+  </Step>
+  <Step title="Share or send the variant URL">
+    The taskbar's share button constructs a shareable URL using `hostedDomain` from the active variant. Set `hostedDomain` to `HOSTED_DOMAIN` (already done in the example above) to ensure the generated URL points to the correct deployed domain.
+  </Step>
+</Steps>
+
+## Changing the default variant
+
+The root path `/` redirects to `/${DEFAULT_VARIANT}`. The default is set at the bottom of `src/data/data.ts`:
+
+```typescript src/data/data.ts
+export const DEFAULT_VARIANT = "default";
+```
+
+To make a different variant load at `/`, change this string to the key of the variant you want:
+
+```typescript src/data/data.ts
+export const DEFAULT_VARIANT = "backend";
+```
+
+<Warning>
+  `DEFAULT_VARIANT` must match a key that exists in `resumeConfig`. If it doesn't, `ResumeView` will receive `undefined` data and render nothing.
+</Warning>
+
+<Tip>
+  Fields you want identical across all variants — such as `info`, `education`, `certifications`, and `currentProjects` — can always reference the shared base exports directly. Only define variant-specific arrays for content that actually differs.
+</Tip>

@@ -1,0 +1,342 @@
+---
+title: "Data model"
+description: "TypeScript types and exported data arrays that power every resume variant in the resume builder."
+---
+
+All resume content is defined in `src/data/data.ts` and typed in `src/data/types.ts`. Components never hard-code content — they receive data through props resolved from the active variant's `ResumeVariant` object.
+
+## Types
+
+### `Info`
+
+Contact and link information shown in the resume sidebar.
+
+```typescript src/data/types.ts
+export type Info = {
+  name: string;
+  tel?: string;
+  email?: string;
+  emailShort?: string;
+  portfolio?: string;
+  portfolioShort?: string;
+  linkedin?: string;
+  linkedinShort?: string;
+};
+```
+
+<ParamField path="name" type="string" required>
+  Full display name rendered as the resume headline.
+</ParamField>
+
+<ParamField path="tel" type="string">
+  Phone number.
+</ParamField>
+
+<ParamField path="email" type="string">
+  Full email address, used as a mailto link.
+</ParamField>
+
+<ParamField path="emailShort" type="string">
+  Abbreviated email label shown in the sidebar (e.g., `info@elliottmejia` without the TLD).
+</ParamField>
+
+<ParamField path="portfolio" type="string">
+  Full URL to the portfolio site.
+</ParamField>
+
+<ParamField path="portfolioShort" type="string">
+  Display-friendly domain label (e.g., `elliottmejia.com`).
+</ParamField>
+
+<ParamField path="linkedin" type="string">
+  Full LinkedIn profile URL.
+</ParamField>
+
+<ParamField path="linkedinShort" type="string">
+  Shortened LinkedIn path shown in the sidebar (e.g., `/in/elliott-mejia/`).
+</ParamField>
+
+---
+
+### `Exp`
+
+A single work experience entry rendered as a card in the experience section.
+
+```typescript src/data/types.ts
+export type Exp = {
+  title: string;
+  company: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  entries: string[];
+};
+```
+
+<ParamField path="title" type="string" required>
+  Job title or role description.
+</ParamField>
+
+<ParamField path="company" type="string" required>
+  Employer name.
+</ParamField>
+
+<ParamField path="location" type="string" required>
+  City and state of the role (e.g., `Los Angeles, CA`).
+</ParamField>
+
+<ParamField path="startDate" type="string" required>
+  Human-readable start date (e.g., `June 2023`).
+</ParamField>
+
+<ParamField path="endDate" type="string" required>
+  Human-readable end date, or `Present` for current roles.
+</ParamField>
+
+<ParamField path="entries" type="string[]" required>
+  Bullet-point accomplishments and responsibilities. The PDF renderer may truncate this list depending on the variant's `unlimitBullets` setting.
+</ParamField>
+
+---
+
+### `Skills`
+
+A labeled group of skills displayed in the sidebar or the bottom mobile grid.
+
+```typescript src/data/types.ts
+export type Skills = {
+  title: string;
+  skills: string[];
+};
+```
+
+<ParamField path="title" type="string" required>
+  Category heading (e.g., `Languages`, `Cloud & Infrastructure`).
+</ParamField>
+
+<ParamField path="skills" type="string[]" required>
+  List of individual skill labels within this category.
+</ParamField>
+
+---
+
+### `Edu`
+
+An education entry shown in the bottom section of the resume.
+
+```typescript src/data/types.ts
+export type Edu = {
+  institution: string;
+  location?: string;
+  degree: string;
+  startDate: string;
+  endDate: string;
+};
+```
+
+<ParamField path="institution" type="string" required>
+  Name of the school or college.
+</ParamField>
+
+<ParamField path="location" type="string">
+  City and state of the institution.
+</ParamField>
+
+<ParamField path="degree" type="string" required>
+  Degree or program description (e.g., `Coursework in Computer Science`).
+</ParamField>
+
+<ParamField path="startDate" type="string" required>
+  Year or date the program began.
+</ParamField>
+
+<ParamField path="endDate" type="string" required>
+  Year or date the program ended.
+</ParamField>
+
+---
+
+### `Cert`
+
+A group of certifications from a single issuer.
+
+```typescript src/data/types.ts
+export type Cert = {
+  issuer: string;
+  certs: {
+    title: string;
+    issueDate: string;
+  }[];
+};
+```
+
+<ParamField path="issuer" type="string" required>
+  Certification body or organization (e.g., `Shopify`, `Google`).
+</ParamField>
+
+<ParamField path="certs" type="object[]" required>
+  Array of individual certificates issued by this organization.
+</ParamField>
+
+<ParamField path="certs[].title" type="string" required>
+  Name of the certification (e.g., `Liquid Storefronts for Theme Developers`).
+</ParamField>
+
+<ParamField path="certs[].issueDate" type="string" required>
+  Year the certification was issued.
+</ParamField>
+
+---
+
+### `ResumeVariant`
+
+The top-level configuration object for a single resume variant. Each key in `resumeConfig` holds one of these.
+
+```typescript src/data/types.ts
+export type ResumeVariant = {
+  hostedDomain: string;
+  info: Info;
+  experience: Exp[];
+  skills: Skills[];
+  education: Edu[];
+  certifications: Cert[];
+  currentProjects: string[];
+};
+```
+
+<ParamField path="hostedDomain" type="string" required>
+  The base URL of the deployed site, used by the taskbar for share links. Resolves to `https://resume.elliottmejia.com` in production and `http://localhost:5173` in development.
+</ParamField>
+
+<ParamField path="info" type="Info" required>
+  Contact and link information for the sidebar.
+</ParamField>
+
+<ParamField path="experience" type="Exp[]" required>
+  Ordered list of work experience entries. Different variants may include different or reordered entries.
+</ParamField>
+
+<ParamField path="skills" type="Skills[]" required>
+  Skill categories and their items. The `shopify` variant replaces the default skill set with Shopify-focused categories.
+</ParamField>
+
+<ParamField path="education" type="Edu[]" required>
+  Education history shown in the bottom section.
+</ParamField>
+
+<ParamField path="certifications" type="Cert[]" required>
+  Certifications grouped by issuer.
+</ParamField>
+
+<ParamField path="currentProjects" type="string[]" required>
+  Short descriptions of active side projects displayed in the sidebar.
+</ParamField>
+
+---
+
+## Exported data arrays
+
+These named exports from `src/data/data.ts` contain the baseline resume content. Each one corresponds to a field in `ResumeVariant` and is used directly in the `default` variant.
+
+### `infoData`
+
+```typescript src/data/data.ts
+export const infoData: Info = {
+  name: "Elliott Mejia",
+  tel: "(206) 792-6241",
+  email: "info@elliottmejia.com",
+  emailShort: "info@elliottmejia",
+  portfolio: "https://www.elliottmejia.com",
+  portfolioShort: "elliottmejia.com",
+  linkedin: "https://www.linkedin.com/in/elliott-mejia/",
+  linkedinShort: "/in/elliott-mejia/",
+};
+```
+
+### `experienceData`
+
+The three most recent roles, used by the `default` and as the base for the `cv` variant. The `cv` variant appends `corkGeniusExp` and `hexCladExp`. The `shopify` variant replaces this array entirely with Shopify-focused rewrites of the same roles.
+
+```typescript src/data/data.ts
+export const experienceData: Exp[] = [
+  {
+    title: "Freelance API Integration Specialist | Technical Consultant",
+    company: "Parahumana",
+    location: "Los Angeles, CA",
+    startDate: "June 2023",
+    endDate: "Present",
+    entries: [ /* ... */ ],
+  },
+  {
+    title: "Front End Developer (contract)",
+    company: "Dolls Kill",
+    location: "Los Angeles, CA",
+    startDate: "March 2023",
+    endDate: "June 2023",
+    entries: [ /* ... */ ],
+  },
+  {
+    title: "Ecommerce Technical Coordinator",
+    company: "Lauren Moshi",
+    location: "Commerce, CA",
+    startDate: "November 2021",
+    endDate: "March 2023",
+    entries: [ /* ... */ ],
+  },
+];
+```
+
+### `skillsData`
+
+Six skill categories covering languages, libraries, tools, databases, cloud infrastructure, and analytics. Used by the `default` and `cv` variants.
+
+### `eduData`
+
+```typescript src/data/data.ts
+export const eduData: Edu[] = [
+  {
+    institution: "North Seattle College",
+    location: "Seattle, WA",
+    degree: "Coursework in Computer Science",
+    startDate: "2018",
+    endDate: "2019",
+  },
+];
+```
+
+### `certData`
+
+```typescript src/data/data.ts
+export const certData: Cert[] = [
+  {
+    issuer: "Shopify",
+    certs: [
+      { title: "Liquid Storefronts for Theme Developers", issueDate: "2022" },
+    ],
+  },
+  {
+    issuer: "Google",
+    certs: [
+      { title: "Google Data Analytics", issueDate: "2024" },
+    ],
+  },
+];
+```
+
+### `resumeConfig`
+
+A `Record<string, ResumeVariant>` map that associates each URL variant key with its complete resume dataset. See [Resume variants](/concepts/variants) for a full breakdown of the three built-in entries.
+
+```typescript src/data/data.ts
+export const resumeConfig: Record<string, ResumeVariant> = {
+  default: { /* ... */ },
+  cv:      { /* ... */ },
+  shopify: { /* ... */ },
+};
+
+export const DEFAULT_VARIANT = "default";
+```
+
+<Note>
+  To update resume content, edit `src/data/data.ts` only. Components receive all data through props and do not import content directly.
+</Note>

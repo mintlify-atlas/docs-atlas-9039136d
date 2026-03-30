@@ -1,0 +1,100 @@
+---
+title: "Environment variables"
+description: "Environment variables used by the resume builder, how they are loaded, and what each one controls."
+---
+
+The resume builder uses Vite's built-in environment variable system. All variables exposed to the browser must be prefixed with `VITE_`. Variables without that prefix are stripped from the client bundle at build time and will be `undefined` at runtime.
+
+## How Vite loads env vars
+
+Vite reads `.env` files from the project root. This project stores its local env files in the `env/` directory at the repository root:
+
+```
+env/
+└── .env.example   # template — copy to .env.local and fill in values
+```
+
+Reference the example file to see which variables are expected:
+
+```bash env/.env.example
+VITE_MAIL_KEY=
+```
+
+In your local checkout, create `env/.env.local` (or a `.env` file at the project root) and set the values there. These files are gitignored and should never be committed.
+
+Access any `VITE_`-prefixed variable in source code via `import.meta.env`:
+
+```typescript
+const key = import.meta.env.VITE_MAIL_KEY;
+```
+
+## Variables
+
+### `VITE_MAIL_KEY`
+
+| Property | Value |
+|---|---|
+| Required | Yes (contact form will not submit without it) |
+| Used by | `src/components/modals/mail/` and `src/components/forms/mail-form/` |
+| Source | [web3forms.com](https://web3forms.com) — generate a free access key from your account |
+
+This is the [web3forms](https://web3forms.com) access key that authorizes contact form submissions. The form component passes it directly to the `@web3forms/react` package.
+
+Set this variable in **Vercel → Project Settings → Environment Variables** before your first production deployment. Without it, the contact form modal will render but every submission will fail.
+
+<Warning>
+Do not commit a `.env` file containing a real `VITE_MAIL_KEY` value. The key is embedded in the client bundle and visible in the browser, but committing it to a public repository exposes it unnecessarily.
+</Warning>
+
+## Environment modes
+
+Vite exposes the current mode as `import.meta.env.MODE`. The app defines three helper functions in `src/lib/utils.ts` that components use to branch behavior:
+
+```typescript src/lib/utils.ts
+export function isProd() {
+  return import.meta.env.MODE === "production";
+}
+
+export function isDev() {
+  return import.meta.env.MODE === "dev";
+}
+
+export function isTest() {
+  return import.meta.env.MODE === "test";
+}
+```
+
+### Mode reference
+
+| Mode | Helper | `import.meta.env.MODE` | Active when |
+|---|---|---|---|
+| `production` | `isProd()` | `"production"` | Vercel production build (`npm run build` deployed to Vercel) |
+| `dev` | `isDev()` | `"dev"` | Local dev server: `npm run dev` or `npm run host` |
+| `test` | `isTest()` | `"test"` | Not currently wired to any test runner; reserved for future use |
+
+#### What `isProd()` controls
+
+When `isProd()` returns `true`, the following UI features are hidden:
+
+- **Print button** — removed from the taskbar
+- **Edit mode toggle** — the in-browser resume editor (state persisted in `localStorage`) is not available
+
+#### What `isDev()` controls
+
+When `isDev()` returns `true`, both the print button and edit mode toggle are available. This is the normal state during local development.
+
+<Note>
+`npm run preview` runs the production build locally (`vite preview`). Vite sets `MODE` to `"production"` in that context, so `isProd()` returns `true` and the dev-only UI is hidden — the same as it would be on Vercel.
+</Note>
+
+## `HOSTED_DOMAIN`
+
+`src/data/data.ts` exports a `HOSTED_DOMAIN` constant that the app uses wherever it needs an absolute URL (for example, when copying a shareable link to the clipboard):
+
+```typescript src/data/data.ts
+export const HOSTED_DOMAIN = isProd()
+  ? "https://resume.elliottmejia.com"
+  : "http://localhost:5173";
+```
+
+`HOSTED_DOMAIN` is not an env var — it is a hardcoded constant that reads `isProd()` to choose between the production domain and the local dev server address. To change either value, edit `data.ts` directly.

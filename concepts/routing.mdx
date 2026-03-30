@@ -1,0 +1,128 @@
+---
+title: "Routing"
+description: "How React Router maps URL paths to resume variants and handles unknown or root routes."
+---
+
+The resume builder uses React Router v6 with a single dynamic route. Every resume variant is served at `/:variant` — no separate route definitions are needed when adding new variants.
+
+## Route definitions
+
+Routes are declared in `src/App.tsx`:
+
+```tsx src/App.tsx
+import { Routes, Route, Navigate } from "react-router-dom";
+import { DEFAULT_VARIANT } from "data/data";
+import ResumeView from "components/ResumeView";
+
+function App() {
+  // font loading gate omitted for brevity
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={<Navigate to={`/${DEFAULT_VARIANT}`} replace />}
+      />
+      <Route path="/:variant" element={<ResumeView />} />
+    </Routes>
+  );
+}
+```
+
+There are exactly two routes:
+
+| Path | Behavior |
+| --- | --- |
+| `/` | Immediately redirects to `/${DEFAULT_VARIANT}` (i.e., `/default`) |
+| `/:variant` | Renders `<ResumeView />` with the matched segment as the `variant` param |
+
+## Root redirect
+
+Visiting `/` triggers a `<Navigate replace>` to `/${DEFAULT_VARIANT}`. The `replace` prop means the root path is not pushed onto the browser history stack — the back button will not return the user to `/`.
+
+`DEFAULT_VARIANT` is the string `"default"`, exported from `src/data/data.ts`. Changing that constant automatically updates where `/` redirects.
+
+## How `ResumeView` resolves a variant
+
+`ResumeView` reads the `variant` URL param with `useParams`, looks it up in `resumeConfig`, and renders the matched data:
+
+```tsx src/components/ResumeView.tsx
+import { useParams, Navigate } from "react-router-dom";
+import { resumeConfig, DEFAULT_VARIANT } from "data/data";
+
+const ResumeView = () => {
+  const { variant } = useParams<{ variant: string }>();
+  const config = variant ? resumeConfig[variant] : undefined;
+
+  if (!config) {
+    return <Navigate to={`/${DEFAULT_VARIANT}`} replace />;
+  }
+
+  // config is a ResumeVariant — pass its fields into components
+  return (
+    <ResumeContainer ref={printRef}>
+      <Sidebar>
+        <Info data={config.info} />
+        <Skills skillsData={config.skills} certData={config.certifications} />
+      </Sidebar>
+      <ExperienceContainer experienceData={config.experience}>
+        <BottomContainer eduData={config.education} certData={config.certifications} />
+      </ExperienceContainer>
+    </ResumeContainer>
+  );
+};
+```
+
+The lookup `resumeConfig[variant]` returns `undefined` for any key not present in the config map. The `if (!config)` guard handles two cases:
+
+- The `variant` param is an empty string (should not occur under normal React Router behavior, but guarded defensively).
+- The URL contains a key that does not exist in `resumeConfig` (e.g., `/unknown`).
+
+In both cases, the component returns `<Navigate replace>` to `/${DEFAULT_VARIANT}` instead of rendering.
+
+## Unknown variant fallback
+
+```tsx src/components/ResumeView.tsx
+if (!config) {
+  return <Navigate to={`/${DEFAULT_VARIANT}`} replace />;
+}
+```
+
+This means navigating to any unrecognized path — `/foo`, `/bar`, `/anything` — silently redirects to `/default`. No 404 page is shown.
+
+<Note>
+  The `replace` prop is used here as well, so the unknown path is not preserved in browser history.
+</Note>
+
+## Data flow summary
+
+```mermaid
+flowchart LR
+    A[Browser visits URL] --> B{Path is /}
+    B -->|Yes| C[Navigate to /default]
+    B -->|No| D[/:variant matched]
+    D --> E[ResumeView reads variant param]
+    E --> F{resumeConfig variant exists?}
+    F -->|No| G[Navigate to /default]
+    F -->|Yes| H[Render ResumeVariant data]
+```
+
+## Font loading gate
+
+Before routes are evaluated, `App.tsx` waits for the Geist variable font to load. While the font is pending, a `<Loading />` screen is shown and the router is not mounted. Once the font resolves (or errors), a 1 ms delay fires and the routes render.
+
+```tsx src/App.tsx
+const { error: fontError, loaded: fontLoaded } = useFont(
+  "Geist",
+  "/fonts/Geist/GeistVF.woff2"
+);
+
+if (!fontLoaded) {
+  return <Loading />;
+}
+```
+
+This ensures text renders with the correct font on first paint, avoiding a flash of unstyled content.
+
+<Tip>
+  The font gate does not affect routing logic — once `fontLoaded` is true, all route and redirect behavior described above applies normally.
+</Tip>

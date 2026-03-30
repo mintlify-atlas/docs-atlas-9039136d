@@ -1,0 +1,60 @@
+{
+  "projectType": "frontend",
+  "projectName": "Resume Builder",
+  "projectDescription": "A React 18 single-page application for generating and sharing a personal resume with variant-based routing, PDF export, and print support.",
+  "theme": "willow",
+  "primaryColor": "#1e293b",
+  "lightColor": "#f8fafc",
+  "darkColor": "#0f172a",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "project-structure"]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": ["concepts/data-model", "concepts/variants", "concepts/routing"]
+          },
+          {
+            "group": "Features",
+            "pages": ["features/pdf-export", "features/print", "features/taskbar", "features/contact-form"]
+          },
+          {
+            "group": "Customization",
+            "pages": ["customization/resume-content", "customization/styling", "customization/adding-variants"]
+          },
+          {
+            "group": "Deployment",
+            "pages": ["deployment/vercel", "deployment/environment-variables"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Variant-based resume routing (default, cv, shopify) via React Router",
+    "Dual rendering: web view with React components and PDF download via @react-pdf/renderer",
+    "Print-optimized CSS with react-to-print for browser printing",
+    "Data-driven content: all resume data lives in src/data/data.ts",
+    "Taskbar with share link, PDF download, and dev-only edit mode",
+    "Contact modal with web3forms integration",
+    "iOS-compatible clip-path geometric aesthetic with Geist font",
+    "Deployed to Vercel as a static site"
+  ],
+  "publicApiSurface": [
+    "resumeConfig: Record<string, ResumeVariant> — per-variant resume data map",
+    "DEFAULT_VARIANT: string — controls the fallback/default resume variant",
+    "ResumeVariant type: { hostedDomain, info, experience, skills, education, certifications, currentProjects }",
+    "Info type: { name, tel?, email?, emailShort?, portfolio?, portfolioShort?, linkedin?, linkedinShort? }",
+    "Exp type: { title, company, location, startDate, endDate, entries[] }",
+    "Skills type: { title, skills[] }",
+    "Edu type: { institution, location?, degree, startDate, endDate }",
+    "Cert type: { issuer, certs: { title, issueDate }[] }",
+    "Route: /:variant — renders the ResumeView for the given variant key",
+    "isProd() / isDev() / isTest() — environment helpers from src/lib/utils.ts"
+  ]
+}

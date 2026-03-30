@@ -1,0 +1,74 @@
+---
+title: "Browser printing"
+description: "How browser printing works in the resume builder, including the react-to-print setup, print CSS, and the custom Tailwind print breakpoint."
+---
+
+The resume supports browser printing via the browser's native print dialog (`Cmd+P` / `Ctrl+P`). This is separate from the [PDF export](/features/pdf-export) path — print renders the live DOM rather than using `@react-pdf/renderer`.
+
+The `react-to-print` package is listed as a dependency and a `printRef` is attached to `ResumeContainer` in `ResumeView.tsx`, but `useReactToPrint` is not currently wired to a button in the UI. Printing must be triggered directly from the browser:
+
+```tsx src/components/ResumeView.tsx
+const printRef = useRef<HTMLDivElement | null>(null);
+
+// ...
+
+<ResumeContainer className="relative" ref={printRef}>
+  {/* resume content */}
+</ResumeContainer>
+```
+
+<Note>
+  The taskbar does not have a dedicated print button. Printing is always triggered via the browser's own print dialog (`Cmd+P` on macOS, `Ctrl+P` on Windows/Linux).
+</Note>
+
+## Print CSS
+
+Interactive and decorative elements are hidden during printing using the `.noprint` class. The rule is defined in `src/index.css`:
+
+```css src/index.css
+@media print {
+  .noprint {
+    display: none;
+  }
+}
+```
+
+Any element that should not appear in a printed or PDF output receives the `noprint` class. This includes the taskbar, decorative screentone overlay, and other interactive elements.
+
+## Custom `print:` Tailwind breakpoint
+
+A custom `print` screen is registered in `tailwind.config.js` that maps to the CSS `print` media query:
+
+```javascript tailwind.config.js
+theme: {
+  extend: {
+    screens: {
+      print: { raw: "print" },
+    },
+  },
+},
+```
+
+This allows Tailwind utility classes to be scoped to print context using the `print:` prefix:
+
+```tsx
+<div className="print:hidden">
+  {/* hidden when printing */}
+</div>
+
+<div className="print:block hidden">
+  {/* only visible when printing */}
+</div>
+```
+
+<Tip>
+  Use `print:hidden` on any element that should be excluded from print output as an alternative to the `.noprint` class. Both approaches work — `print:hidden` is more convenient for one-off elements inline, while `noprint` is useful when the class is applied dynamically.
+</Tip>
+
+## Triggering a print
+
+Press `Cmd+P` (macOS) or `Ctrl+P` (Windows/Linux) to open the browser's native print dialog. The resume's print CSS and `.noprint` classes ensure only the resume content is printed — the taskbar, screentone background, and other decorative elements are automatically hidden.
+
+<Warning>
+  Always verify print output after making CSS changes. The `clip-path` polygon styling used for the resume's geometric aesthetic can behave differently in print context. iOS Safari additionally disables `clip-path` rendering (`isIphone()` check in `ResumeView.tsx`) due to compatibility issues.
+</Warning>
